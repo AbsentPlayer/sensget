@@ -7,18 +7,20 @@ Temperaturen, Taktraten, Auslastung, Netzwerk und FPS – dunkel, kompakt und oh
 
 ![sensget](docs/sensget.png) ![sensget](docs/Bildschirmfoto_20261206_205504-1.png)
 
-SensGet zeigt dir auf dem Desktop, was deine Hardware gerade macht: CPU und GPU als segmentierte Rundinstrumente, VRAM, RAM als Balken, Netzwerk als Liniendiagramm der letzten 120 Sekunden und FPS über MangoHud. Farbskala von grün bis rot, damit du Probleme auf einen Blick siehst.
+SensGet zeigt dir auf dem Desktop, was deine Hardware gerade macht: CPU und GPU als segmentierte Rundinstrumente, 
+VRAM, RAM als Balken, Netzwerk als Liniendiagramm der letzten 120 Sekunden und FPS über MangoHud. Farbskala von grün bis rot, damit du Probleme auf einen Blick siehst.
 
 Installation: ein Befehl.
 
-```bash
-bash install.sh
-`
-
 Das war's. install.sh
- erkennt deine Plasma‑Version (5 oder 6) automatisch, legt den Mess‑Daemon an, richtet ihn als systemd‑Benutzerdienst ein (startet künftig von selbst bei jeder Anmeldung) und meldet das Widget bei Plasma an. Right afterwards: Rechtsklick auf den Desktop → „Widget hinzufügen“ → SensGet.
+erkennt deine Plasma‑Version (5 oder 6) automatisch, legt den Mess‑Daemon an, 
+richtet ihn als systemd‑Benutzerdienst ein (startet künftig von selbst bei jeder Anmeldung) 
+und meldet das Widget bei Plasma an. Right afterwards: Rechtsklick auf den Desktop → „Widget hinzufügen“ → SensGet.
 
-Keine Anpassungen nötig. Kein sudo, keine Daemon‑Konfiguration, keine Treiber‑Settings, keine manuelle JSON‑Datei, keine zusätzlichen Pakete (python3 ist auf jedem Kubuntu/Plasma‑System ohnehin vorhanden). Eine Intel‑iGPU liefert Last, Takt, Temperatur und geteilten GPU‑Speicher ebenfalls ohne Root‑Rechte. Auch mehrere Grafikkarten funktionieren sofort: ein Klick auf GPU … ⇄ schaltet um, die Auswahl merkt sich SensGet selbst.
+Keine Anpassungen nötig. Kein sudo, keine Daemon‑Konfiguration, keine Treiber‑Settings, keine manuelle JSON‑Datei, 
+keine zusätzlichen Pakete (python3 ist auf jedem Kubuntu/Plasma‑System ohnehin vorhanden). 
+Eine Intel‑iGPU liefert Last, Takt, Temperatur und geteilten GPU‑Speicher ebenfalls ohne Root‑Rechte. 
+Auch mehrere Grafikkarten funktionieren sofort: ein Klick auf GPU … ⇄ schaltet um, die Auswahl merkt sich SensGet selbst.
 
 Alles rückstandsfrei entfernbar mit bash uninstall.sh.
 
