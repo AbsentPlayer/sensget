@@ -3,7 +3,7 @@
 Hardware-Monitor-Widget für KDE Plasma – Temperaturen, Taktraten,
 Auslastung, Netzwerk und FPS, dunkel und kompakt.
 
-![sensget](docs/sensget.png)
+![sensget](docs/sensget.png) (docs/Bildschirmfoto_20261206_205504-1.png)
 
 **Version 1.1 – läuft unter Plasma 6 und Plasma 5.**
 Der Hinweis „Nicht unterstütztes Miniprogramm … nicht mit Plasma 6 kompatibel“
