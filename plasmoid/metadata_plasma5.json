@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "sensget"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Hardware-Monitor: CPU-, GPU-, RAM-, SSD-Werte, Netzwerk und FPS – dunkel und kompakt",
+        "Icon": "utilities-system-monitor",
+        "Id": "sensget",
+        "License": "MIT",
+        "Name": "SensGet",
+        "Version": "1.1"
+    }
+}

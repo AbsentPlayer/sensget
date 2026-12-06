@@ -1,0 +1,47 @@
+# SensGet
+
+Hardware-Monitor-Widget für KDE Plasma (Kubuntu) – Temperaturen, Taktraten,
+Auslastung, Netzwerk und FPS, dunkel und kompakt auf dem zweiten Monitor.
+
+![sensget](docs/sensget.png)
+
+**Version 1.1 – läuft unter Plasma 6 (Kubuntu 24.04+) und Plasma 5.**
+Der Hinweis „Nicht unterstütztes Miniprogramm … nicht mit Plasma 6 kompatibel“
+kam dadurch, dass in der `metadata.json` der Eintrag
+`"X-Plasma-API-Minimum-Version": "6.0"` fehlte – ohne ihn lehnt Plasma 6 das
+Widget ab. Zusätzlich ist das QML für Plasma 6 umgebaut: Wurzelobjekt ist jetzt
+`PlasmoidItem`, der Inhalt hängt in `fullRepresentation` (direkte Kinder des
+`PlasmoidItem` rendert Plasma 6 nicht – deshalb war das Widget leer), und der
+Datenabruf (XMLHttpRequest) läuft im QML-Kontext statt in der `.pragma library`.
+Ab 1.1 zeigt das Widget CPU/GPU/VRAM als segmentierte Rundinstrumente, RAM als Balken
+und das Netzwerk als Liniendiagramm (letzten 120 s aus dem Daemon); Farbskala
+0–50 % grün, 50–70 % gelb, 70–80 % orange, >80 % rot (zentral in `common.js`).
+Ab 1.1 kann man zwischen mehreren Grafikkarten umschalten: der Daemon listet alle Karten
+(im JSON als `gpus`), ein Klick auf `GPU … ⇄` in der Kopfzeile (oder `curl -X POST
+"http://127.0.0.1:47654/gpu?select=card1"`) wählt die nächste; die Wahl steht in
+`~/.config/sensget/config.json`, `select=auto` stellt die Automatik wieder her.
+
+Für Plasma 5 liegt die alte Fassung als `contents/ui/main.qml` unverändert bei
+(`main_plasma6.qml` wird vom `install.sh` je nach Version ausgewählt).
+
+## Inhalt
+
+| Datei | Zweck |
+|---|---|
+| `install.sh` | installiert Daemon + Widget (Plasma 5 & 6) |
+| `uninstall.sh` | entfernt alles wieder |
+| `sensget_daemon.py` | misst die Hardware und liefert Werte über `http://127.0.0.1:47654/stats.json` |
+| `plasmoid/` | das eigentliche Desktop-Widget (QML) |
+| `sensget_anleitung.html` | komplette Anleitung (deutsch) |
+
+## Schnellstart
+
+```bash
+cd sensget
+bash install.sh
+```
+
+Danach: Rechtsklick auf den Desktop → „Widget hinzufügen“ → **SensGet**.
+
+Details, FPS-Einrichtung (MangoHud) und Fehlerbehebung stehen in
+`sensget_anleitung.html`.

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>SensGet – Anleitung</title>
+<style>
+  body { font-family: "Segoe UI", Ubuntu, sans-serif; max-width: 860px; margin: 40px auto;
+         padding: 0 24px; color: #222; line-height: 1.55; background: #fff; }
+  h1 { border-bottom: 3px solid #4a4a8a; padding-bottom: 8px; }
+  h2 { margin-top: 32px; color: #33336b; }
+  code, pre { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f2f2f7;
+              border-radius: 4px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; border: 1px solid #ddd; }
+  .box { background: #eef7ee; border-left: 4px solid #4caf50; padding: 10px 14px; margin: 14px 0; }
+  .warn { background: #fff4e5; border-left: 4px solid #ff9800; padding: 10px 14px; margin: 14px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+</style>
+</head>
+<body>
+
+<h1>SensGet – Hardware-Monitor für Kubuntu</h1>
+
+<p><b>SensGet</b> ist ein Desktop-Widget für KDE Plasma (Kubuntu), das wie dein Windows-Widget
+auf dem zweiten Monitor temperaturen, taktraten und auslastung der Hardware anzeigt –
+dunkel und kompakt. Zusätzlich werden FPS aus laufenden Spielen angezeigt.</p>
+
+<table>
+  <tr><th>Anzeige</th><th>Inhalt</th><th>Quelle</th></tr>
+  <tr><td><b>CPU</b></td><td>Rundinstrument: Auslastung %, oben Takt (GHz), unten Temperatur</td><td>k10temp / cpufreq / /proc/stat</td></tr>
+  <tr><td><b>GPU</b></td><td>Rundinstrument: Auslastung %, oben Takt (MHz), unten Temperatur</td><td>amdgpu (sysfs)</td></tr>
+  <tr><td><b>VRAM</b></td><td>Rundinstrument: Füllung %, darunter „verwendet / gesamt“ in GB</td><td>amdgpu (sysfs: mem_info_vram_used/-total)</td></tr>
+  <tr><td><b>RAM</b></td><td>Balken mit Füllung %, daneben „belegt / gesamt“ in GB</td><td>/proc/meminfo</td></tr>
+  <tr><td><b>SSD</b></td><td>NVMe-Temperatur, Auslastung % – dazu ein Balken mit dem belegten Speicher (GB und %)</td><td>hwmon nvme / /proc/diskstats / statvfs(„/“)</td></tr>
+  <tr><td><b>NET</b></td><td>Download/Upload-Rate + Liniendiagramm der letzten 120 Sekunden</td><td>/sys/class/net</td></tr>
+  <tr><td><b>FPS</b></td><td>Bildrate des aktuellen Spiels + Framezeit</td><td>MangoHud-Logging (optional)</td></tr>
+</table>
+
+<div class="box"><b>Farbskala</b> – gilt für die Instrumente (CPU-, GPU-, VRAM-Auslastung) <i>und</i> den RAM-Balken:
+<b>0–50 % grün</b>, <b>50–70 % gelb</b>, <b>70–80 % orange</b>, <b>über 80 % rot</b>.
+Die Skala liegt zentral in <code>contents/ui/common.js</code> (Funktion <code>scaleColor</code>) – dort lassen
+sich die Grenzen anpassen. Das Widget ist jetzt ca. <b>404 × 400 px</b> groß; falls nach dem Update etwas
+abgeschnitten wirkt: Rechtsklick aufs Widget → „Größe ändern“ (oder Widget einmal entfernen und neu
+hinzufügen).</div>
+
+<div class="box"><b>Netz-Diagramm:</b> der Daemon merkt sich die letzten 120 Messwerte
+(<code>NET_HISTORY</code> in <code>sensget_daemon.py</code>) und liefert sie als <code>net.history</code> im JSON.
+Nach einem Daemon-Neustart baut sich der Verlauf innerhalb von zwei Minuten wieder auf.</div>
+
+<div class="box"><b>Zwei Grafikkarten / GPU umschalten</b><br>
+Der Daemon sammelt <b>alle</b> Grafikkarten (unter <code>/sys/class/drm</code> und über <code>nvidia-smi</code>)
+und meldet sie im JSON als Liste <code>gpus</code>. Standard („auto“) ist die AMD-Karte mit dem
+größten VRAM – bei dir also die Radeon RX&nbsp;9070&nbsp;XT (16 GB), nicht die Ryzen-iGPU (2 GB).<br>
+• <b>Im Widget:</b> steht in der Kopfzeile <code>GPU RX 9070 ⇄</code>. Ein Klick darauf schaltet zur
+nächsten Karte um (z. B. auf die iGPU). Der Schalter erscheint nur, wenn mehr als eine Karte gefunden wird.<br>
+• <b>Von der Konsole:</b> <code>curl -X POST "http://127.0.0.1:47654/gpu?select=card1"</code> – die
+verfügbaren Bezeichner liefert <code>curl -s http://127.0.0.1:47654/stats.json | python3 -m json.tool</code>
+unter <code>gpus</code>. Zurück auf Automatik: <code>select=auto</code>.<br>
+Die Auswahl wird in <code>~/.config/sensget/config.json</code> gespeichert und überlebt Neustarts.
+Die Kopfzeile nennt den Namen aus <code>lspci</code>; ohne <code>pciutils</code> erscheint stattdessen die
+PCI-Kennung (z. B. <code>amdgpu 1002:7550</code>).</div>
+
+<div class="box"><b>Rechner ohne Radeon (Intel-iGPU oder NVIDIA)</b><br>
+Der Daemon probiert der Reihe nach: AMD&nbsp;/sysfs → <code>nvidia-smi</code> → Intel (i915/xe).<br>
+• <b>NVIDIA:</b> Auslastung, Temperatur und VRAM kommen, wenn der NVIDIA-Treiber installiert ist (<code>nvidia-smi</code> im Pfad).<br>
+• <b>Nur Intel-iGPU:</b> es gibt kein eigenes VRAM und die GPU-Auslastung ist ohne Root-Rechte
+(<code>intel_gpu_top</code>) nicht auslesbar – deshalb zeigen GPU-Last und VRAM dort „–“,
+während Takt und (falls vom Sensor gemeldet) Temperatur funktionieren. Das ist normal und
+kein Installationsfehler.</div>
+
+<div class="box">Es werden <b>keine Zusatzpakete</b> benötigt – nur das, was Kubuntu ohnehin mitbringt
+(Python 3, Plasma). Für die FPS-Zeile wird optional <b>mangohud</b> benötigt.</div>
+
+<h2>1. Installation (nach einer frischen Kubuntu-Installation)</h2>
+<ol>
+  <li>Den Ordner <code>sensget</code> (z.&nbsp;B. vom USB-Stick) in dein Heimatverzeichnis kopieren,
+      z.&nbsp;B. nach <code>/home/<i>deinname</i>/sensget</code>.</li>
+  <li>Terminal öffnen und ausführen:</li>
+</ol>
+<pre>cd ~/sensget
+bash install.sh</pre>
+<p>Das Skript erledigt alles:</p>
+<ul>
+  <li>installiert den Mess-Dienst (Daemon) und richtet ihn als <b>Benutzer-Service</b> ein,
+      der bei jeder Anmeldung automatisch startet,</li>
+  <li>installiert das Plasma-Widget (automatisch für deine Plasma-Version,</li>
+  <li>richtet optional die MangoHud-Konfiguration für die FPS-Anzeige ein.</li>
+</ul>
+
+<div class="box">Ab <b>SensGet 1.1</b> läuft das Widget unter <b>Plasma&nbsp;6</b> (Kubuntu&nbsp;24.04 und neuer)
+und weiterhin unter Plasma&nbsp;5 – <code>install.sh</code> erkennt die Plasma-Version und installiert die passende Variante.</div>
+
+<h2>2. Widget auf dem zweiten Monitor platzieren</h2>
+<ol>
+  <li><b>Rechtsklick auf den Desktop</b> → <b>„Widget hinzufügen“</b>.</li>
+  <li>Nach <b>„SensGet“</b> suchen und doppelklicken (oder auf „Hinzufügen“ klicken).</li>
+  <li>Das Widget erscheint auf dem aktuellen Desktop – mit der Maus auf den <b>zweiten Monitor</b>
+      ziehen und bei Bedarf über die Ecken skalieren.</li>
+</ol>
+<div class="warn">Ist „SensGet“ in der Widget-Liste nicht zu finden? Einmal ab- und wieder anmelden,
+oder im Terminal <code>kbuildsycoca6</code> (bzw. <code>kbuildsycoca5</code>) ausführen.</div>
+
+<h2>3. FPS-Anzeige (optional)</h2>
+<p>Linux kennt keine universelle Schnittstelle für „FPS des aktuellen Spiels“. Der etablierte Weg ist
+<b>MangoHud</b> – es misst die Bildrate jedes Spiels und schreibt sie mit; SensGet liest diese Werte.</p>
+<ol>
+  <li>MangoHud installieren: <code>sudo apt install mangohud</code></li>
+  <li>Spiele mit MangoHud starten, z.&nbsp;B. bei Steam: Spiele → Rechtsklick → Eigenschaften →
+      Startoptionen: <code>mangohud %command%</code></li>
+  <li>Solange ein Spiel mit MangoHud läuft, zeigt SensGet in der FPS-Zeile den Wert an
+      (inkl. Framezeit in ms und Spielname). Läuft kein Spiel, steht dort „–“.</li>
+</ol>
+<p>Die nötige Konfiguration (<code>~/.config/MangoHud/MangoHud.conf</code> mit
+<code>output_folder</code>, <code>log_interval=500</code>, <code>autostart_log=0</code>) legt das
+Installationsskript automatisch an, sofern MangoHud vorhanden ist.</p>
+
+<h2>4. Fehlerbehebung</h2>
+<table>
+  <tr><th>Symptom</th><th>Prüfung / Lösung</th></tr>
+  <tr><td>Widget zeigt „offline“ (roter Punkt)</td>
+      <td>Daemon läuft nicht: <code>systemctl --user status sensget</code><br>
+          Neustart: <code>systemctl --user restart sensget</code></td></tr>
+  <tr><td>Alle Werte sind „–“</td>
+      <td>Im Browser <code>http://127.0.0.1:47654/stats.json</code> öffnen – erscheinen dort Werte,
+          liegt das Problem beim Widget. Details im Protokoll:
+          <code>journalctl --user -u sensget -n 50</code></td></tr>
+  <tr><td>Dialog „<b>Nicht unterstütztes Miniprogramm</b>“ – „…nicht mit Plasma&nbsp;6 kompatibel“</td>
+      <td>Ursache: in der <code>metadata.json</code> des Widgets fehlte
+          <code>"X-Plasma-API-Minimum-Version": "6.0"</code>. Ohne diesen Eintrag lehnt Plasma&nbsp;6 das Widget ab.<br>
+          Ab SensGet&nbsp;1.1 ist er gesetzt – einfach neu installieren und das Widget erneut hinzufügen:<br>
+          <code>cd ~/sensget &amp;&amp; bash install.sh</code><br>
+          Danach ab-/anmelden oder <code>systemctl --user restart plasma-plasmashell</code>.</td></tr>
+  <tr><td>Einzelner Wert fehlt (z.&nbsp;B. SSD-Temperatur)</td>
+      <td>Einige Sensoren brauchen root-Rechte oder werden von dieser Hardware nicht gemeldet –
+          das Widget zeigt dann „–“.</td></tr>
+  <tr><td>FPS bleibt „–“</td>
+      <td>Spiel muss mit MangoHud gestartet sein (siehe Abschnitt 3).</td></tr>
+</table>
+
+<h2>5. Deinstallation</h2>
+<pre>cd ~/sensget
+bash uninstall.sh</pre>
+
+<h2>6. Speicherorte nach der Installation</h2>
+<ul>
+  <li>Widget: <code>~/.local/share/plasma/plasmoids/sensget/</code></li>
+  <li>Daemon: <code>~/.local/share/sensget/sensget_daemon.py</code></li>
+  <li>Service: <code>~/.config/systemd/user/sensget.service</code></li>
+  <li>Letzter Messwert (zur Fehlersuche): <code>~/.cache/sensget/stats.json</code></li>
+</ul>
+
+</body>
+</html>
