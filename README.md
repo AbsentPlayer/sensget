@@ -1,5 +1,7 @@
 # SensGet
 
+![sensget](docs/sensget-wordmark.png)
+
 Hardware-Monitor-Widget für KDE Plasma – Temperaturen, Taktraten,
 Auslastung, Netzwerk und FPS, dunkel und kompakt.
 
