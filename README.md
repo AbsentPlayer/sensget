@@ -1,11 +1,11 @@
 # SensGet
 
 Hardware-Monitor-Widget für KDE Plasma (Kubuntu) – Temperaturen, Taktraten,
-Auslastung, Netzwerk und FPS, dunkel und kompakt auf dem zweiten Monitor.
+Auslastung, Netzwerk und FPS, dunkel und kompakt.
 
 ![sensget](docs/sensget.png)
 
-**Version 1.1 – läuft unter Plasma 6 (Kubuntu 24.04+) und Plasma 5.**
+**Version 1.1 – läuft unter Plasma 6 und Plasma 5.**
 Der Hinweis „Nicht unterstütztes Miniprogramm … nicht mit Plasma 6 kompatibel“
 kam dadurch, dass in der `metadata.json` der Eintrag
 `"X-Plasma-API-Minimum-Version": "6.0"` fehlte – ohne ihn lehnt Plasma 6 das
