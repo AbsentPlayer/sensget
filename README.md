@@ -1,6 +1,6 @@
 # SensGet
 
-Hardware-Monitor-Widget für KDE Plasma (Kubuntu) – Temperaturen, Taktraten,
+Hardware-Monitor-Widget für KDE Plasma – Temperaturen, Taktraten,
 Auslastung, Netzwerk und FPS, dunkel und kompakt.
 
 ![sensget](docs/sensget.png)
