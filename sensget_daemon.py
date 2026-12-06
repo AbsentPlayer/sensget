@@ -277,8 +277,165 @@ def _sysfs_gpu_cards():
             "driver": driver,
             "name": _label_from_uevent(dev, driver),
             "vram_total_bytes": vram_total,
+            "pci_slot": _pci_slot(dev),
         })
     return cards
+
+
+def _pci_slot(dev):
+    """PCI-Slot (z. B. 0000:00:02.0) aus dem uevent der Karte."""
+    uevent = _read(os.path.join(dev, "uevent")) or ""
+    for line in uevent.splitlines():
+        if line.startswith("PCI_SLOT_NAME="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+_INTEL_FDINFO_PREV = {}   # card_id -> (monotonic, {client: {"eng", "mem"}})
+
+
+def _intel_fdinfo_clients(pdev):
+    """GPU-Zeiten und Shared-Speicher aller lesbaren DRM-Clients.
+
+    Quelle sind die fdinfo-Dateien unter /proc/<pid>/fdinfo.  Das funktioniert
+    ohne Root für alle Prozesse des angemeldeten Benutzers (Plasma, Browser,
+    Spiele).  Erfasst werden die kumulierten Engine-Zeiten (ns) und der
+    belegte Systemspeicher (KiB) je DRM-Client.
+    """
+    clients = {}
+    for procdir in glob.glob("/proc/[0-9]*"):
+        pid = os.path.basename(procdir)
+        try:
+            fds = os.listdir(os.path.join(procdir, "fd"))
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                target = os.readlink(os.path.join(procdir, "fd", fd))
+            except OSError:
+                continue
+            if not target.startswith("/dev/dri/"):
+                continue
+            txt = _read(os.path.join(procdir, "fdinfo", fd))
+            if not txt or "drm-pdev:" not in txt:
+                continue
+            fields = {}
+            for line in txt.splitlines():
+                key, _, val = line.partition(":")
+                fields[key.strip()] = val.strip()
+            if fields.get("drm-pdev") != pdev:
+                continue
+            cid = fields.get("drm-client-id")
+            if not cid:
+                continue
+            entry = clients.setdefault(
+                (pid, cid), {"eng": {}, "system_kib": 0, "vram_kib": 0})
+            for key, val in fields.items():
+                if key.startswith("drm-engine-") and val.endswith(" ns"):
+                    try:
+                        n = int(val.split()[0])
+                    except ValueError:
+                        continue
+                    eng = key[len("drm-engine-"):]
+                    entry["eng"][eng] = max(entry["eng"].get(eng, 0), n)
+                elif key in ("drm-total-system0", "drm-total-vram0") \
+                        and val.endswith(" KiB"):
+                    try:
+                        n = int(val.split()[0])
+                    except ValueError:
+                        continue
+                    field = ("system_kib" if key.endswith("system0")
+                             else "vram_kib")
+                    entry[field] = max(entry[field], n)
+    return clients
+
+
+def _intel_load_mem(card):
+    """(Last %, Speicher-GiB, Art) einer Intel-GPU aus /proc/*/fdinfo.
+
+    Die Engine-Zeiten werden über alle Clients summiert und auf die
+    vergangene Zeit bezogen.  Mehrere Engines können parallel laufen,
+    deshalb wird die Summe bei 100 % gedeckelt.  Bevorzugt wird echter
+    VRAM (Xe/Arc), sonst der von DRM belegte Systemspeicher (iGPU).
+    """
+    pdev = card.get("pci_slot")
+    if not pdev:
+        return None, None, None
+    now = time.monotonic()
+    cur = _intel_fdinfo_clients(pdev)
+    prev = _INTEL_FDINFO_PREV.get(card["id"])
+    _INTEL_FDINFO_PREV[card["id"]] = (now, cur)
+
+    system_kib = sum(c["system_kib"] for c in cur.values())
+    vram_kib = sum(c["vram_kib"] for c in cur.values())
+    if vram_kib:
+        mem_gib, mem_kind = round(vram_kib / 1048576.0, 2), "vram"
+    else:
+        mem_gib, mem_kind = round(system_kib / 1048576.0, 2), "system"
+    load = None
+    if prev is not None:
+        prev_t, prev_clients = prev
+        dt = now - prev_t
+        if dt > 0.2:
+            engines = set()
+            for clients in (prev_clients, cur):
+                for c in clients.values():
+                    engines.update(c["eng"])
+            busy = 0.0
+            for eng in engines:
+                delta_ns = 0
+                for key, c in cur.items():
+                    old = prev_clients.get(key)
+                    v = c["eng"].get(eng, 0)
+                    if old is None:
+                        # Neuer Client: Zähler nur übernehmen, wenn er
+                        # nicht älter als das Messintervall ist.
+                        if v <= dt * 1e9:
+                            delta_ns += v
+                    else:
+                        delta = v - old["eng"].get(eng, 0)
+                        # Ein Client kann eine Engine nie länger als die
+                        # Wanduhr-Zeit belegen; größere Sprünge sind
+                        # Zähler-Artefakte (z. B. wiederverwendete Client-IDs).
+                        if 0 <= delta <= dt * 1.2e9:
+                            delta_ns += delta
+                pct = 100.0 * delta_ns / (dt * 1e9)
+                busy += min(100.0, max(0.0, pct))
+            load = round(min(100.0, busy), 1)
+    return load, mem_gib, mem_kind
+
+
+def _mem_total_gib():
+    """Gesamter Arbeitsspeicher in GiB (für die iGPU-„VRAM“-Anzeige)."""
+    txt = _read("/proc/meminfo") or ""
+    for line in txt.splitlines():
+        if line.startswith("MemTotal:"):
+            try:
+                return round(int(line.split()[1]) / 1048576.0, 2)
+            except (IndexError, ValueError):
+                break
+    return None
+
+
+def _intel_gpu_temp():
+    """iGPU-Temperatur: i915/xe-hwmon, sonst CPU-Package (gleiches Die)."""
+    for d, name in _hwmons():
+        if name in ("i915", "xe"):
+            t = _read_int(os.path.join(d, "temp1_input"))
+            if t is not None:
+                return round(t / 1000.0, 1)
+    for d, name in _hwmons():
+        if name in ("coretemp", "cpu_thermal", "k10temp", "zenpower"):
+            t = _read_int(os.path.join(d, "temp1_input"))
+            if t is not None:
+                return round(t / 1000.0, 1)
+    for tz in sorted(glob.glob("/sys/class/thermal/thermal_zone*")):
+        ztype = (_read(os.path.join(tz, "type")) or "").lower()
+        if "pkg" in ztype or "x86" in ztype:
+            t = _read_int(os.path.join(tz, "temp"))
+            if t is not None:
+                return round(t / 1000.0, 1)
+    return None
 
 
 def _sysfs_gpu_stats(card):
@@ -319,7 +476,8 @@ def _sysfs_gpu_stats(card):
             out["vram_total"] = round(total / 1073741824.0, 2)
 
     else:
-        # Intel (i915/xe) und nouveau: Takt, ggf. Temperatur – Last fehlt ohne root
+        # Intel (i915/xe): Takt aus sysfs, Last/Shared-Speicher aus fdinfo,
+        # Temperatur vom i915-hwmon oder vom CPU-Package (gleiches Die).
         card_dir = os.path.dirname(dev)
         for cand in (os.path.join(card_dir, "gt_act_freq_mhz"),
                      os.path.join(card_dir, "gt_max_freq_mhz")):
@@ -333,12 +491,25 @@ def _sysfs_gpu_stats(card):
                 if v:
                     out["mhz"] = v
                     break
-        for d, name in _hwmons():
-            if name in ("i915", "xe"):
-                t = _read_int(os.path.join(d, "temp1_input"))
-                if t is not None:
-                    out["temp"] = round(t / 1000.0, 1)
-                    break
+        if driver in ("i915", "xe"):
+            out["temp"] = _intel_gpu_temp()
+            load, mem_gib, mem_kind = _intel_load_mem(card)
+            out["load"] = load
+            if mem_gib is not None:
+                out["vram_used"] = mem_gib
+                if mem_kind == "vram":
+                    total = card.get("vram_total_bytes") or 0
+                    out["vram_total"] = (round(total / 1073741824.0, 2)
+                                         if total else None)
+                else:
+                    out["vram_total"] = _mem_total_gib()
+        else:
+            for d, name in _hwmons():
+                if name in ("i915", "xe"):
+                    t = _read_int(os.path.join(d, "temp1_input"))
+                    if t is not None:
+                        out["temp"] = round(t / 1000.0, 1)
+                        break
     return out
 
 
