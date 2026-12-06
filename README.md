@@ -22,6 +22,8 @@ Keine Anpassungen nötig. Kein sudo, keine Daemon‑Konfiguration, keine Treiber
 
 Alles rückstandsfrei entfernbar mit bash uninstall.sh.
 
+
+
 **Version 1.1 – läuft unter Plasma 6 und Plasma 5.**
 Der Hinweis „Nicht unterstütztes Miniprogramm … nicht mit Plasma 6 kompatibel“
 kam dadurch, dass in der `metadata.json` der Eintrag
