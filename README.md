@@ -21,6 +21,14 @@ Ab 1.1 kann man zwischen mehreren Grafikkarten umschalten: der Daemon listet all
 "http://127.0.0.1:47654/gpu?select=card1"`) wählt die nächste; die Wahl steht in
 `~/.config/sensget/config.json`, `select=auto` stellt die Automatik wieder her.
 
+**Intel-iGPU (i915/xe):** GPU-Last, Takt, Temperatur und der gemeinsam genutzte
+GPU-Speicher werden ohne Root-Rechte angezeigt. Die Last kommt aus den DRM-Engine-Zeiten
+in `/proc/<pid>/fdinfo`, der Speicher aus `drm-total-system0` (bzw. `drm-total-vram0`).
+Da eine iGPU keinen eigenen VRAM hat, zeigt das VRAM-Instrument den Shared Memory
+(„verwendet / Systemspeicher“). Die Temperatur ist die CPU-Package-Temperatur, weil der
+i915-Treiber meist keinen eigenen GPU-Temperatursensor bereitstellt. `intel_gpu_top` und
+sudo sind dafür nicht nötig.
+
 Für Plasma 5 liegt die alte Fassung als `contents/ui/main.qml` unverändert bei
 (`main_plasma6.qml` wird vom `install.sh` je nach Version ausgewählt).
 

@@ -29,8 +29,8 @@ dunkel und kompakt. Zusätzlich werden FPS aus laufenden Spielen angezeigt.</p>
 <table>
   <tr><th>Anzeige</th><th>Inhalt</th><th>Quelle</th></tr>
   <tr><td><b>CPU</b></td><td>Rundinstrument: Auslastung %, oben Takt (GHz), unten Temperatur</td><td>k10temp / cpufreq / /proc/stat</td></tr>
-  <tr><td><b>GPU</b></td><td>Rundinstrument: Auslastung %, oben Takt (MHz), unten Temperatur</td><td>amdgpu (sysfs)</td></tr>
-  <tr><td><b>VRAM</b></td><td>Rundinstrument: Füllung %, darunter „verwendet / gesamt“ in GB</td><td>amdgpu (sysfs: mem_info_vram_used/-total)</td></tr>
+  <tr><td><b>GPU</b></td><td>Rundinstrument: Auslastung %, oben Takt (MHz), unten Temperatur</td><td>amdgpu (sysfs) / Intel i915/xe (fdinfo + sysfs)</td></tr>
+  <tr><td><b>VRAM</b></td><td>Rundinstrument: Füllung %, darunter „verwendet / gesamt“ in GB</td><td>amdgpu (sysfs) / Intel: Shared Memory (fdinfo)</td></tr>
   <tr><td><b>RAM</b></td><td>Balken mit Füllung %, daneben „belegt / gesamt“ in GB</td><td>/proc/meminfo</td></tr>
   <tr><td><b>SSD</b></td><td>NVMe-Temperatur, Auslastung % – dazu ein Balken mit dem belegten Speicher (GB und %)</td><td>hwmon nvme / /proc/diskstats / statvfs(„/“)</td></tr>
   <tr><td><b>NET</b></td><td>Download/Upload-Rate + Liniendiagramm der letzten 120 Sekunden</td><td>/sys/class/net</td></tr>
@@ -64,10 +64,11 @@ PCI-Kennung (z. B. <code>amdgpu 1002:7550</code>).</div>
 <div class="box"><b>Rechner ohne Radeon (Intel-iGPU oder NVIDIA)</b><br>
 Der Daemon probiert der Reihe nach: AMD&nbsp;/sysfs → <code>nvidia-smi</code> → Intel (i915/xe).<br>
 • <b>NVIDIA:</b> Auslastung, Temperatur und VRAM kommen, wenn der NVIDIA-Treiber installiert ist (<code>nvidia-smi</code> im Pfad).<br>
-• <b>Nur Intel-iGPU:</b> es gibt kein eigenes VRAM und die GPU-Auslastung ist ohne Root-Rechte
-(<code>intel_gpu_top</code>) nicht auslesbar – deshalb zeigen GPU-Last und VRAM dort „–“,
-während Takt und (falls vom Sensor gemeldet) Temperatur funktionieren. Das ist normal und
-kein Installationsfehler.</div>
+• <b>Intel-iGPU:</b> GPU-Last, Takt und Temperatur werden ohne Root-Rechte angezeigt. Die Last
+liest der Daemon aus den DRM-Engine-Zeiten in <code>/proc/&lt;pid&gt;/fdinfo</code>, den Speicher
+aus <code>drm-total-system0</code>. Da eine iGPU keinen eigenen VRAM hat, zeigt das
+VRAM-Instrument den gemeinsam genutzten Systemspeicher; die Temperatur ist die
+CPU-Package-Temperatur (gleiches Die). <code>intel_gpu_top</code> ist nicht nötig.</div>
 
 <div class="box">Es werden <b>keine Zusatzpakete</b> benötigt – nur das, was Kubuntu ohnehin mitbringt
 (Python 3, Plasma). Für die FPS-Zeile wird optional <b>mangohud</b> benötigt.</div>
